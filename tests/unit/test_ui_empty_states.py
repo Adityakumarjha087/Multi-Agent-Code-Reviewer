@@ -258,3 +258,20 @@ def test_settled_statuses_get_no_extra_hint(monkeypatch: pytest.MonkeyPatch, sta
     app = run_app(monkeypatch, StubRepo([completed()], [comment("c1", status)], []), review="r1")
     hints = ("publisher will post", "Being posted", "Approve again to retry")
     assert not any(h in c.value for c in app.caption for h in hints)
+
+
+def test_refresh_button_shown_while_the_publisher_has_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    comments = [comment("c1", "approved"), comment("c2", "pending")]
+    stub = StubRepo([completed()], comments, [])
+    app = run_app(monkeypatch, stub, review="r1")
+    assert not app.exception
+    comments[0].status = "posted"  # the publisher finished in the meantime
+    app.button(key="refresh-comments").click().run()
+    assert not app.exception
+    assert not [b for b in app.button if b.key == "refresh-comments"]
+
+
+def test_refresh_button_hidden_when_nothing_awaits_the_publisher(monkeypatch: pytest.MonkeyPatch) -> None:
+    comments = [comment("c1", "pending"), comment("c2", "posted"), comment("c3", "rejected")]
+    app = run_app(monkeypatch, StubRepo([completed()], comments, []), review="r1")
+    assert not [b for b in app.button if b.key == "refresh-comments"]
