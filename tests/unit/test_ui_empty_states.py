@@ -275,3 +275,38 @@ def test_refresh_button_hidden_when_nothing_awaits_the_publisher(monkeypatch: py
     comments = [comment("c1", "pending"), comment("c2", "posted"), comment("c3", "rejected")]
     app = run_app(monkeypatch, StubRepo([completed()], comments, []), review="r1")
     assert not [b for b in app.button if b.key == "refresh-comments"]
+
+
+class EnqueueRepo(StubRepo):
+    def __init__(self, *args) -> None:
+        super().__init__(*args)
+        self.queued: list = []
+
+    def enqueue(self, ref) -> str:
+        self.queued.append(ref)
+        return "new"
+
+
+def start_review(app: AppTest, url: str = "https://github.com/octo/demo/pull/7") -> None:
+    app.text_input[0].input(url)
+    next(b for b in app.button if b.label == "Start review").click().run()
+
+
+def test_starting_a_review_that_is_already_active_opens_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    running = completed()
+    running.status = "running"
+    stub = EnqueueRepo([running], [], [])
+    app = run_app(monkeypatch, stub)
+    start_review(app)
+    assert not app.exception
+    assert stub.queued == []
+    assert app.query_params["review"] in ("r1", ["r1"])
+
+
+def test_starting_a_review_after_the_last_one_finished_queues_a_new_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub = EnqueueRepo([completed()], [], [])
+    app = run_app(monkeypatch, stub)
+    start_review(app)
+    assert not app.exception
+    assert [(r.owner, r.repo, r.number) for r in stub.queued] == [("octo", "demo", 7)]
+    assert app.query_params["review"] in ("new", ["new"])

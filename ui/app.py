@@ -76,14 +76,20 @@ def _new_review_form(repo: Repository) -> None:
                 st.error("Enter a pull request URL, for example https://github.com/owner/repo/pull/123.")
                 return
             try:
-                review_id = repo.enqueue(parse_pr_url(url))
+                ref = parse_pr_url(url)
             except ValueError:
                 st.error(
                     f"{url.strip()!r} is not a GitHub pull request URL. "
                     "Use the form https://github.com/owner/repo/pull/123."
                 )
                 return
-            st.query_params["review"] = review_id
+            # A review of this pull request is already waiting or running: show it instead of paying for a second one.
+            active = next(
+                (r for r in repo.recent_reviews()
+                 if (r.owner, r.repo, r.number) == (ref.owner, ref.repo, ref.number) and r.status in ACTIVE),
+                None,
+            )
+            st.query_params["review"] = active.id if active else repo.enqueue(ref)
             st.rerun()
 
 
