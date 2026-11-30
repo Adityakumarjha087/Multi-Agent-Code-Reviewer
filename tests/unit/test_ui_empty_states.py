@@ -316,3 +316,18 @@ def test_sidebar_button_tooltip_shows_when_the_review_was_queued(monkeypatch: py
     app = run_app(monkeypatch, StubRepo([completed()], [], []))
     assert not app.exception
     assert app.sidebar.button(key="open-r1").help == "Queued 2026-10-09 14:02"
+
+
+def test_settled_review_says_nothing_is_left_to_do(monkeypatch: pytest.MonkeyPatch) -> None:
+    comments = [comment("c1", "posted"), comment("c2", "rejected")]
+    app = run_app(monkeypatch, StubRepo([completed()], comments, []), review="r1")
+    assert not app.exception
+    assert any("nothing is waiting to be posted" in s.value for s in app.success)
+
+
+@pytest.mark.parametrize("status", ["pending", "approved", "posting", "post_failed"])
+def test_unsettled_review_gets_no_all_done_message(monkeypatch: pytest.MonkeyPatch, status: str) -> None:
+    comments = [comment("c1", "posted"), comment("c2", status)]
+    app = run_app(monkeypatch, StubRepo([completed()], comments, []), review="r1")
+    assert not app.exception
+    assert not app.success

@@ -169,6 +169,8 @@ def _results(repo: Repository, row: ReviewRow) -> None:
         decided = sum(c.status != "pending" for c in comments)
         st.progress(decided / len(comments), text=f"{decided} of {len(comments)} comments decided")
         st.caption(f"{_severity_breakdown(comments)} | {_status_breakdown(comments)}")
+        if decided == len(comments) and not any(c.status in ("approved", "posting", "post_failed") for c in comments):
+            st.success("All comments are decided and nothing is waiting to be posted.")
         if any(c.status in ("approved", "posting") for c in comments):
             if st.button("Refresh comment statuses", key="refresh-comments", help="Check whether the publisher has posted them yet"):
                 st.rerun()
