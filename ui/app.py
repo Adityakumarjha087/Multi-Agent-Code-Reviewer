@@ -63,7 +63,7 @@ def _sidebar(repo: Repository) -> None:
     for row in rows:
         label = f"{REVIEW_ICON.get(row.status, '')} {row.owner}/{row.repo}#{row.number} · {row.status}".strip()
         kind = "primary" if row.id == current else "secondary"
-        if st.sidebar.button(label, key=f"open-{row.id}", type=kind, width="stretch"):
+        if st.sidebar.button(label, key=f"open-{row.id}", type=kind, width="stretch", help=f"Queued {row.created_at:%Y-%m-%d %H:%M}"):
             st.query_params["review"] = row.id
             st.rerun()
 

@@ -310,3 +310,9 @@ def test_starting_a_review_after_the_last_one_finished_queues_a_new_one(monkeypa
     assert not app.exception
     assert [(r.owner, r.repo, r.number) for r in stub.queued] == [("octo", "demo", 7)]
     assert app.query_params["review"] in ("new", ["new"])
+
+
+def test_sidebar_button_tooltip_shows_when_the_review_was_queued(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = run_app(monkeypatch, StubRepo([completed()], [], []))
+    assert not app.exception
+    assert app.sidebar.button(key="open-r1").help == "Queued 2026-10-09 14:02"
