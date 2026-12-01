@@ -95,3 +95,31 @@ def test_valid_test_paths(path: str) -> None:
 def test_test_paths_that_could_be_options_or_escape_are_rejected(path: str) -> None:
     with pytest.raises(InvalidTestPathError):
         validate_test_path(path)
+
+
+def test_junit_tolerates_missing_and_malformed_fields() -> None:
+    xml = (
+        "<testsuite>"
+        '<testcase name="test_top_level" time="not-a-number"/>'
+        '<testcase classname="tests.test_c" name="test_text_only"><failure>only a body</failure></testcase>'
+        "</testsuite>"
+    )
+    first, second = parse_junit(xml)
+    assert (first.test_id, first.outcome, first.duration_s) == ("test_top_level", "passed", 0.0)
+    assert (second.test_id, second.outcome, second.message) == ("tests.test_c::test_text_only", "failed", "only a body")
+
+
+def test_junit_messages_are_truncated() -> None:
+    long_message = "x" * 5000
+    (case,) = parse_junit(f'<testsuite><testcase name="t"><failure message="{long_message}"/></testcase></testsuite>')
+    assert len(case.message) == 500
+
+
+def test_junit_without_testcases_is_empty() -> None:
+    assert parse_junit("<testsuites/>") == []
+
+
+def test_junit_that_is_not_xml_is_rejected() -> None:
+    with pytest.raises(JUnitParseError, match="invalid JUnit XML"):
+        parse_junit("collected 0 items")
+
