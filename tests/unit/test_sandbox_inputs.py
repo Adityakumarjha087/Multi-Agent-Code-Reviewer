@@ -123,3 +123,27 @@ def test_junit_that_is_not_xml_is_rejected() -> None:
     with pytest.raises(JUnitParseError, match="invalid JUnit XML"):
         parse_junit("collected 0 items")
 
+
+def test_duplicate_requirements_are_listed_once(tmp_path: Path) -> None:
+    (tmp_path / "requirements.txt").write_text("six==1.17.0\n")
+    (tmp_path / "requirements-dev.txt").write_text("six==1.17.0\nattrs\n")
+    assert collect_requirements(tmp_path, 50, PYTEST).specs == ["six==1.17.0", "attrs", PYTEST]
+
+
+def test_symlinked_requirement_files_are_ignored(tmp_path: Path) -> None:
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secretpkg\n")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "requirements.txt").symlink_to(outside)
+    assert collect_requirements(repo, 50, PYTEST).specs == [PYTEST]
+
+
+def test_url_requirements_in_pyproject_are_skipped_and_reported(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname="x"\ndependencies=["good>=1", "bad @ https://evil.example/bad.whl", 3]\n'
+        "[project.optional-dependencies]\ntest=\"not-a-list\"\n"
+    )
+    result = collect_requirements(tmp_path, 50, PYTEST)
+    assert result.specs == ["good>=1", PYTEST]
+    assert result.skipped == ["pyproject.toml: bad @ https://evil.example/bad.whl"]
