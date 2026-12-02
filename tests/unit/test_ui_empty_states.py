@@ -221,7 +221,7 @@ def test_review_shows_when_it_was_queued_started_and_finished(monkeypatch: pytes
     done.started_at, done.finished_at = datetime(2026, 10, 9, 14, 3), datetime(2026, 10, 9, 14, 9)
     app = run_app(monkeypatch, StubRepo([done], [], []), review="r1")
     assert not app.exception
-    assert any(c.value == "Queued 2026-10-09 14:02 · started 14:03 · finished 14:09" for c in app.caption)
+    assert any(c.value == "Queued 2026-10-09 14:02 · started 14:03 · finished 14:09 · took 6m 00s" for c in app.caption)
 
 
 def test_queued_review_timeline_only_has_the_queued_time(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -331,3 +331,11 @@ def test_unsettled_review_gets_no_all_done_message(monkeypatch: pytest.MonkeyPat
     app = run_app(monkeypatch, StubRepo([completed()], comments, []), review="r1")
     assert not app.exception
     assert not app.success
+
+
+def test_timeline_shows_how_long_a_finished_review_took(monkeypatch: pytest.MonkeyPatch) -> None:
+    done = completed()
+    done.started_at, done.finished_at = datetime(2026, 10, 9, 14, 2, 10), datetime(2026, 10, 9, 14, 5, 12)
+    app = run_app(monkeypatch, StubRepo([done], [], []), review="r1")
+    assert not app.exception
+    assert any("finished 14:05 · took 3m 02s" in c.value for c in app.caption)

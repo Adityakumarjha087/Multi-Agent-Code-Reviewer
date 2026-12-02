@@ -122,7 +122,20 @@ def _timeline(row: ReviewRow) -> str:
         parts.append(f"started {row.started_at:%H:%M}")
     if row.finished_at:
         parts.append(f"{'failed' if row.status == 'failed' else 'finished'} {row.finished_at:%H:%M}")
+        if row.started_at and row.finished_at >= row.started_at:
+            parts.append(f"took {_duration((row.finished_at - row.started_at).total_seconds())}")
     return " · ".join(parts)
+
+
+def _duration(seconds: float) -> str:
+    """Compact elapsed time such as '45s', '3m 02s' or '1h 05m'."""
+    total = int(seconds)
+    if total < 60:
+        return f"{total}s"
+    minutes, secs = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes}m {secs:02d}s"
+    return f"{minutes // 60}h {minutes % 60:02d}m"
 
 
 @st.fragment(run_every=2)
