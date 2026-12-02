@@ -339,3 +339,15 @@ def test_timeline_shows_how_long_a_finished_review_took(monkeypatch: pytest.Monk
     app = run_app(monkeypatch, StubRepo([done], [], []), review="r1")
     assert not app.exception
     assert any("finished 14:05 · took 3m 02s" in c.value for c in app.caption)
+
+
+def test_running_review_shows_how_long_it_has_been_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import timedelta, timezone
+
+    running = completed()
+    running.status = "running"
+    running.created_at = datetime.now(timezone.utc) - timedelta(minutes=5)
+    running.started_at = datetime.now(timezone.utc) - timedelta(seconds=75)
+    app = run_app(monkeypatch, StubRepo([running], [], []), review="r1")
+    assert not app.exception
+    assert any(i.value.startswith("Review running… (1m 1") for i in app.info)

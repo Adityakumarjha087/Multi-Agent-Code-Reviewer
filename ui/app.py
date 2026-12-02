@@ -7,6 +7,8 @@ Run: `streamlit run ui/app.py`
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -138,13 +140,21 @@ def _duration(seconds: float) -> str:
     return f"{minutes // 60}h {minutes % 60:02d}m"
 
 
+def _progress_message(row: ReviewRow) -> str:
+    """Status line for an active review, with how long it has been waiting or running."""
+    queued = row.status == "queued"
+    since = row.created_at if queued or not row.started_at else row.started_at
+    elapsed = f" ({_duration(max((datetime.now(timezone.utc) - since).total_seconds(), 0))})" if since.tzinfo else ""
+    return f"Queued, waiting for a worker…{elapsed}" if queued else f"Review running…{elapsed}"
+
+
 @st.fragment(run_every=2)
 def _live_progress(repo: Repository, review_id: str) -> None:
     """Re-runs every 2 s while the worker is busy; reloads the whole page once the review finishes."""
     row = repo.review(review_id)
     if row is not None and row.status not in ACTIVE:
         st.rerun()
-    st.info("Queued, waiting for a worker…" if row.status == "queued" else "Review running…")
+    st.info(_progress_message(row))
     events = repo.events(review_id)
     if events:
         latest = events[-1]
