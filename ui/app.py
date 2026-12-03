@@ -98,7 +98,7 @@ def _new_review_form(repo: Repository) -> None:
 def _review_panel(repo: Repository, review_id: str) -> None:
     row = repo.review(review_id)
     if row is None:
-        st.warning(f"No review with id {review_id}.")
+        st.warning(f"No review with id {review_id}. It may have been removed, or the link is mistyped. Pick one from Recent reviews or start a new review above.")
         return
     st.subheader(f"{row.owner}/{row.repo}#{row.number}")
     st.markdown(f"[Open on GitHub](https://github.com/{row.owner}/{row.repo}/pull/{row.number})")
@@ -108,7 +108,10 @@ def _review_panel(repo: Repository, review_id: str) -> None:
         return
     if row.status == "failed":
         st.error("Review failed")
-        st.code(row.error, language="text")
+        if row.error and row.error.strip():
+            st.code(row.error, language="text")
+        else:
+            st.caption("The worker recorded no error text. Check the agent progress below or the worker logs.")
         if st.button("Retry review", key=f"retry-{row.id}", help="Queue a new review of this pull request"):
             st.query_params["review"] = repo.enqueue(PRRef(owner=row.owner, repo=row.repo, number=row.number))
             st.rerun()

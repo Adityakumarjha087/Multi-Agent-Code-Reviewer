@@ -351,3 +351,18 @@ def test_running_review_shows_how_long_it_has_been_running(monkeypatch: pytest.M
     app = run_app(monkeypatch, StubRepo([running], [], []), review="r1")
     assert not app.exception
     assert any(i.value.startswith("Review running… (1m 1") for i in app.info)
+
+
+def test_failed_review_without_error_text_explains_where_to_look(monkeypatch: pytest.MonkeyPatch) -> None:
+    failed = completed()
+    failed.status, failed.error = "failed", ""
+    app = run_app(monkeypatch, StubRepo([failed], [], []), review="r1")
+    assert not app.exception
+    assert any("no error text" in c.value for c in app.caption)
+    assert not app.code
+
+
+def test_unknown_review_id_points_to_the_sidebar(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = run_app(monkeypatch, StubRepo([completed()], [], []), review="missing")
+    assert not app.exception
+    assert any("No review with id missing" in w.value and "Recent reviews" in w.value for w in app.warning)
