@@ -2,7 +2,7 @@
 
 import pytest
 
-from prreview.github.diff import DiffParseError, parse_patch
+from prreview.github.diff import DiffParseError, new_side_lines, parse_patch, unified_patch
 from prreview.schemas.github import ChangedFile
 
 PATCH = """@@ -10,4 +10,5 @@ def f():
@@ -40,3 +40,29 @@ def test_rejects_text_before_first_hunk() -> None:
 
 def test_empty_patch_has_no_hunks() -> None:
     assert parse_patch("") == []
+
+
+def test_new_side_lines_numbers_added_and_context_lines_only() -> None:
+    lines = new_side_lines(PATCH)
+    assert lines == {10: "context a", 11: "added b", 12: "added c", 13: "context d", 41: "new", 42: "newer"}
+
+
+def test_new_side_lines_of_an_empty_patch_is_empty() -> None:
+    assert new_side_lines("") == {}
+
+
+def test_empty_context_line_without_its_leading_space_still_advances_both_sides() -> None:
+    patch = "@@ -1,3 +1,3 @@\n a\n\n-b\n+c"  # GitHub can strip the space of a blank context line
+    (hunk,) = parse_patch(patch)
+    assert (hunk.added_lines, hunk.removed_lines) == ([3], [3])
+
+
+def test_unified_patch_round_trips_through_the_parser() -> None:
+    patch = unified_patch("a\nb\nc\n", "a\nB\nc\nd\n")
+    (hunk,) = parse_patch(patch)
+    assert (hunk.removed_lines, hunk.added_lines) == ([2], [2, 4])
+    assert not any(line.startswith(("---", "+++")) for line in patch.splitlines())
+
+
+def test_unified_patch_of_identical_text_is_empty() -> None:
+    assert unified_patch("same\n", "same\n") == ""
